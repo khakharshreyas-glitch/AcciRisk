@@ -1,0 +1,19 @@
+[Unit]
+Description=AcciRisk FastAPI Application
+After=network.target mysql.service
+Requires=mysql.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/accirisk
+EnvironmentFile=/opt/accirisk/.env
+ExecStart=/opt/accirisk/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

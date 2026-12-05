@@ -1,0 +1,147 @@
+{
+  "dataset_rows": 500000,
+  "feature_count": 46,
+  "split_counts": {
+    "train_le_2020": 268766,
+    "val_2021": 101115,
+    "test_ge_2022": 130119
+  },
+  "selected_model": "Linear SVM",
+  "test_metrics": {
+    "accuracy": 0.7052,
+    "macro_f1": 0.2725,
+    "balanced_accuracy": 0.31,
+    "per_class_recall": {
+      "severity_1": 0.1213,
+      "severity_2": 0.7525,
+      "severity_3": 0.2231,
+      "severity_4": 0.1433
+    },
+    "confusion_matrix": [
+      [
+        293,
+        1965,
+        122,
+        36
+      ],
+      [
+        12845,
+        89880,
+        11485,
+        5224
+      ],
+      [
+        595,
+        3054,
+        1136,
+        308
+      ],
+      [
+        351,
+        1989,
+        381,
+        455
+      ]
+    ]
+  },
+  "algorithm_comparison": [
+    {
+      "algorithm": "Linear SVM",
+      "accuracy": 0.7423,
+      "macro_f1": 0.2935,
+      "balanced_accuracy": 0.2927,
+      "severity_1_recall": 0.0,
+      "severity_4_recall": 0.1507
+    },
+    {
+      "algorithm": "Logistic Regression",
+      "accuracy": 0.7267,
+      "macro_f1": 0.2926,
+      "balanced_accuracy": 0.3016,
+      "severity_1_recall": 0.0,
+      "severity_4_recall": 0.1951
+    },
+    {
+      "algorithm": "Random Forest",
+      "accuracy": 0.8038,
+      "macro_f1": 0.2837,
+      "balanced_accuracy": 0.2804,
+      "severity_1_recall": 0.0,
+      "severity_4_recall": 0.0837
+    },
+    {
+      "algorithm": "Decision Tree",
+      "accuracy": 0.7567,
+      "macro_f1": 0.283,
+      "balanced_accuracy": 0.2863,
+      "severity_1_recall": 0.0,
+      "severity_4_recall": 0.1054
+    },
+    {
+      "algorithm": "Extra Trees",
+      "accuracy": 0.8326,
+      "macro_f1": 0.281,
+      "balanced_accuracy": 0.2764,
+      "severity_1_recall": 0.0,
+      "severity_4_recall": 0.0571
+    },
+    {
+      "algorithm": "KNN",
+      "accuracy": 0.7881,
+      "macro_f1": 0.2586,
+      "balanced_accuracy": 0.2646,
+      "severity_1_recall": 0.0,
+      "severity_4_recall": 0.0
+    },
+    {
+      "algorithm": "Naive Bayes",
+      "accuracy": 0.086,
+      "macro_f1": 0.0555,
+      "balanced_accuracy": 0.3105,
+      "severity_1_recall": 0.2857,
+      "severity_4_recall": 0.0463
+    }
+  ],
+  "top_features": [
+    {
+      "feature": "State",
+      "importance": 0.0857
+    },
+    {
+      "feature": "Start_Lng",
+      "importance": 0.0521
+    },
+    {
+      "feature": "Start_Lat",
+      "importance": 0.0173
+    },
+    {
+      "feature": "Hour_Sin",
+      "importance": 0.0092
+    },
+    {
+      "feature": "Traffic_Signal",
+      "importance": 0.0077
+    },
+    {
+      "feature": "Month",
+      "importance": 0.0061
+    },
+    {
+      "feature": "Astronomical_Twilight",
+      "importance": 0.005
+    },
+    {
+      "feature": "Weekend",
+      "importance": 0.0035
+    },
+    {
+      "feature": "Month_Sin",
+      "importance": 0.0032
+    },
+    {
+      "feature": "Sunrise_Sunset",
+      "importance": 0.003
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Large dataset CSV (upload separately via SCP)
+dataset/*.csv
+
+# Logs & misc
+*.log
+node_modules/
+.matplotlib/

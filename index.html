@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AcciRisk — Road Accident Severity Prediction and Risk Factor Analysis</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <h1>AcciRisk · Road Accident Severity Prediction and Risk Factor Analysis</h1>
+        <p class="subtitle">Predict Severity. Assess Risk. Prioritize Safety.</p>
+      </div>
+      <div class="row-gap">
+        <span id="role-badge" class="badge badge-guest">Guest (Sign In Required)</span>
+        <button id="logout-btn" type="button" class="btn btn-secondary hidden">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite"></div>
+    <section id="ops-kpi-strip" class="stats-grid hidden"></section>
+
+    <section id="auth-section" class="card">
+      <h2>1. Toll Operations Portal &amp; Authentication</h2>
+      <p class="muted">Helps <strong>Highway Toll Officers &amp; Administrators</strong> prioritize CCTV, patrols, and assistance teams across severe stretches, while <strong>Road Users</strong> compare route exposure and log hazards. <em>Academic decision-support tool.</em></p>
+      <div id="auth-forms" class="two-col">
+        <form id="login-form" class="sub-card">
+          <h3>Login (Toll Officer / Road User)</h3>
+          <div class="field"><label for="login-email">Email</label><input id="login-email" type="email" autocomplete="email" required placeholder="analyst@accirisk.local"></div>
+          <div class="field"><label for="login-password">Password</label><input id="login-password" type="password" autocomplete="current-password" required></div>
+          <button type="submit" class="btn btn-primary">Sign In</button>
+        </form>
+        <form id="register-form" class="sub-card">
+          <h3>Register (Road User)</h3>
+          <div class="field"><label for="reg-name">Full Name</label><input id="reg-name" type="text" autocomplete="name" required></div>
+          <div class="field"><label for="reg-email">Email</label><input id="reg-email" type="email" autocomplete="email" required placeholder="you@example.com"></div>
+          <div class="field"><label for="reg-password">Password (min 6 chars)</label><input id="reg-password" type="password" autocomplete="new-password" minlength="6" required></div>
+          <button type="submit" class="btn btn-primary">Create Road User Account</button>
+        </form>
+      </div>
+      <p id="logged-in-summary" class="logged-in-note hidden"></p>
+    </section>
+
+    <section id="scanner-section" class="card hidden">
+      <div class="section-head">
+        <div>
+          <h2>2. Highway Corridor Severity Scanner</h2>
+          <p class="muted">Predict traffic-impact severity (Levels 1–4) from weather, time, and location, plus state risk context.</p>
+        </div>
+        <button id="fill-sample-scan-btn" type="button" class="btn btn-secondary">Fill Sample (LA)</button>
+      </div>
+      <form id="predict-form" class="form-grid">
+        <div class="field"><label for="pred-city-preset">Highway Hub Quick-Select</label><select id="pred-city-preset"><option value="">-- Select Hub --</option><option value="CA|34.0537|-118.2428">Los Angeles, CA</option><option value="CA|37.7749|-122.4194">San Francisco, CA</option><option value="TX|32.7763|-96.7969">Dallas, TX</option><option value="FL|25.7742|-80.1936">Miami, FL</option><option value="NY|40.7128|-74.0060">New York, NY</option></select></div>
+        <div class="field"><label for="pred-time-preset">Patrol Shift / Time</label><select id="pred-time-preset"><option value="">-- Pick Shift --</option><option value="08:00">Morning Rush (08:00)</option><option value="13:00">Midday (13:00)</option><option value="18:00">Evening Peak (18:00)</option><option value="23:30">Night Shift (23:30)</option></select></div>
+        <div class="field"><label for="pred-datetime">Date &amp; Time</label><input id="pred-datetime" type="datetime-local" required></div>
+        <div class="field"><label for="pred-state">US State</label><select id="pred-state" required></select></div>
+        <div class="field"><label for="pred-lat">Latitude</label><input id="pred-lat" type="text" list="lat-options" required placeholder="34.0537"></div>
+        <div class="field"><label for="pred-lng">Longitude</label><input id="pred-lng" type="text" list="lng-options" required placeholder="-118.2428"></div>
+        <div class="field"><label for="pred-temp">Temperature (°F)</label><input id="pred-temp" type="text" list="temp-options" required placeholder="68"></div>
+        <div class="field"><label for="pred-humidity">Humidity (%)</label><input id="pred-humidity" type="text" list="humidity-options" required placeholder="65"></div>
+        <div class="field"><label for="pred-visibility">Visibility (miles)</label><input id="pred-visibility" type="text" list="visibility-options" required placeholder="10"></div>
+        <div class="field"><label for="pred-weather">Weather Condition</label><select id="pred-weather" required><option value="Clear">Clear</option><option value="Mostly Cloudy">Mostly Cloudy</option><option value="Light Rain">Light Rain</option><option value="Heavy Rain">Heavy Rain</option><option value="Fog">Fog / Mist</option><option value="Light Snow">Snow / Ice</option><option value="Thunderstorm">Thunderstorm</option></select></div>
+        <div class="full-width"><button type="submit" class="btn btn-primary">Predict Severity</button></div>
+      </form>
+      <datalist id="lat-options"><option value="34.0537"><option value="37.7749"><option value="32.7763"><option value="25.7742"><option value="40.7128"></datalist>
+      <datalist id="lng-options"><option value="-118.2428"><option value="-122.4194"><option value="-96.7969"><option value="-80.1936"><option value="-74.0060"></datalist>
+      <datalist id="temp-options"><option value="20"><option value="32"><option value="50"><option value="68"><option value="82"><option value="95"></datalist>
+      <datalist id="humidity-options"><option value="25"><option value="45"><option value="65"><option value="80"><option value="95"></datalist>
+      <datalist id="visibility-options"><option value="0.5"><option value="1.0"><option value="2.5"><option value="5.0"><option value="10.0"></datalist>
+      <div id="prediction-result" class="result-box hidden">
+        <div class="row-gap"><span id="severity-badge" class="severity-pill">Level 2</span><strong id="severity-text"></strong></div>
+        <div class="severity-meter"><div class="meter-step" data-level="1">1 · Minimal</div><div class="meter-step" data-level="2">2 · Moderate</div><div class="meter-step" data-level="3">3 · Significant</div><div class="meter-step" data-level="4">4 · Severe</div></div>
+        <p id="prediction-disclaimer" class="muted small"></p>
+        <div id="historical-risk-box" class="sub-card"></div>
+      </div>
+    </section>
+
+    <section id="route-section" class="card hidden">
+      <div class="section-head">
+        <div>
+          <h2>3. Highway Patrol Hotspots &amp; Alternative Route Suggester</h2>
+          <p class="muted">Compare Original (red) vs. Alternative (green) routes, and inspect CCTV/patrol priority stretches.</p>
+        </div>
+        <button id="fill-sample-route-btn" type="button" class="btn btn-secondary">Fill Sample Corridor</button>
+      </div>
+      <form id="route-form" class="form-grid">
+        <div class="field full-width"><label for="route-preset">Corridor Preset</label><select id="route-preset"><option value="">-- Select Highway Corridor --</option><option value="Miami, FL|West Palm Beach, FL">Miami, FL → West Palm Beach, FL</option><option value="New York, NY|Philadelphia, PA">New York, NY → Philadelphia, PA</option><option value="Los Angeles, CA|San Diego, CA">Los Angeles, CA → San Diego, CA</option><option value="San Francisco, CA|San Jose, CA">San Francisco, CA → San Jose, CA</option><option value="Dallas, TX|Fort Worth, TX">Dallas, TX → Fort Worth, TX</option><option value="Houston, TX|Austin, TX">Houston, TX → Austin, TX</option></select></div>
+        <div class="field"><label for="route-start">Start Location</label><input id="route-start" type="text" list="us-cities" required placeholder="Miami, FL"></div>
+        <div class="field"><label for="route-end">Destination</label><input id="route-end" type="text" list="us-cities" required placeholder="West Palm Beach, FL"></div>
+        <div class="full-width row-gap"><button id="route-submit-btn" type="submit" class="btn btn-primary">Compare Routes</button><select id="hotspot-state" aria-label="Hotspot State"></select><button id="load-hotspots-btn" type="button" class="btn btn-secondary">Load Toll Hotspots</button></div>
+      </form>
+      <datalist id="us-cities"><option value="Los Angeles, CA"><option value="San Diego, CA"><option value="San Francisco, CA"><option value="San Jose, CA"><option value="New York, NY"><option value="Philadelphia, PA"><option value="Dallas, TX"><option value="Fort Worth, TX"><option value="Miami, FL"><option value="West Palm Beach, FL"><option value="Houston, TX"><option value="Austin, TX"></datalist>
+      <div class="map-legend">
+        <span><i class="legend-dot legend-red"></i> Original Route</span>
+        <span><i class="legend-dot legend-green"></i> Alternative Route</span>
+        <span><i class="legend-circle legend-amber"></i> Road User Zone</span>
+        <span><i class="legend-circle legend-crimson"></i> Toll CCTV/Patrol Priority</span>
+      </div>
+      <div id="route-map" class="route-map"></div>
+      <div id="route-summary-box" class="result-box hidden"></div>
+      <div id="hotspot-summary-box" class="result-box hidden">
+        <p id="hotspot-role-note" class="muted small"></p>
+        <p id="toll-ops-note" class="logged-in-note hidden"></p>
+        <div class="table-wrap"><table><thead id="hotspot-thead"></thead><tbody id="hotspot-tbody"></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="investigation-section" class="card hidden">
+      <h2>4. Highway Safety Concerns &amp; Investigation Desk</h2>
+      <p class="muted">Centralized log for reporting recurring highway hazards and tracking Toll Officer / Admin actions.</p>
+      <form id="investigation-form" class="form-grid">
+        <div class="field"><label for="inv-title">Concern Title</label><input id="inv-title" type="text" list="inv-titles" maxlength="150" required placeholder="Recurring severe highway stretch — CCTV priority"></div>
+        <div class="field"><label for="inv-location">Highway / Toll Stretch</label><input id="inv-location" type="text" list="us-cities" maxlength="150" placeholder="Los Angeles, CA"></div>
+        <div class="field full-width"><label for="inv-description">Details</label><textarea id="inv-description" rows="2" required placeholder="Describe crash pattern, toll congestion, or patrol need..."></textarea></div>
+        <div class="full-width"><button type="submit" class="btn btn-primary">Log Concern</button></div>
+      </form>
+      <datalist id="inv-titles"><option value="Recurring severe highway stretch — CCTV &amp; patrol priority"><option value="Toll plaza congestion &amp; assistance vehicle dispatch"><option value="Low visibility fog hazard on highway corridor"><option value="High evening rush-hour severity cluster"></datalist>
+      <div class="table-wrap"><table><thead><tr><th>ID</th><th>Concern &amp; Stretch</th><th>Details</th><th>Status</th><th>Officer Response</th><th id="inv-action-col" class="hidden">Officer Action</th></tr></thead><tbody id="investigations-tbody"></tbody></table></div>
+    </section>
+
+    <section id="history-section" class="card hidden">
+      <div class="section-head">
+        <div>
+          <h2>5. Prediction Audit Log (Toll Officer / Admin Only)</h2>
+          <p class="muted">Annotate patrol dispatch notes (ML severity is read-only) or delete records.</p>
+        </div>
+        <button id="refresh-history-btn" type="button" class="btn btn-secondary">Refresh</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>ID</th><th>User</th><th>Location</th><th>Weather &amp; Time</th><th>Severity</th><th>Dispatch Notes</th><th>Actions</th></tr></thead><tbody id="history-tbody"></tbody></table></div>
+    </section>
+
+    <section id="model-section" class="card">
+      <h2>6. Model Intelligence &amp; Performance</h2>
+      <p class="muted">Chronological split (Train &le; 2020, Val 2021, Test &ge; 2022) on 500,000 US Accidents records across 46 features.</p>
+      <div id="model-stats-grid" class="stats-grid"></div>
+      <div class="two-col">
+        <div class="sub-card"><h3>Dataset Split Breakdown (500k)</h3><div class="donut-wrap"><div id="split-donut" class="donut-ring"><span id="split-center" class="donut-hole">500k</span></div><div id="split-legend" class="donut-legend"></div></div></div>
+        <div class="sub-card"><h3>7-Algorithm Macro-F1 Curve</h3><svg id="algo-area-svg" class="area-svg" viewBox="0 0 280 95"></svg><div id="algo-area-labels" class="area-labels"></div></div>
+      </div>
+      <div class="two-col">
+        <div class="sub-card"><h3>Test Recall Breakdown (Levels 1–4)</h3><div id="recall-bubbles" class="bubble-row"></div></div>
+        <div class="sub-card"><h3>Top Risk Factors (Macro-F1 Drop)</h3><div id="feature-bar-chart" class="bar-chart"></div></div>
+      </div>
+      <div class="two-col">
+        <div class="sub-card"><h3>Test Confusion Matrix (130,119 Records)</h3><div class="table-wrap"><table class="cm-table"><thead><tr><th>Actual \ Pred</th><th>Pred 1</th><th>Pred 2</th><th>Pred 3</th><th>Pred 4</th></tr></thead><tbody id="cm-tbody"></tbody></table></div></div>
+        <div class="sub-card"><h3>Algorithm Comparison Table</h3><div class="table-wrap"><table><thead><tr><th>Algorithm</th><th>Accuracy</th><th>Macro-F1</th><th>Balanced</th></tr></thead><tbody id="model-comparison-tbody"></tbody></table></div><p class="muted small"><strong>Limitations:</strong> Traffic impact (1–4), not injury; severe class imbalance limits minority recall.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/script.js"></script>
+</body>
+</html>
