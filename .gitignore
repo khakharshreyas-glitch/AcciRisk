@@ -1,20 +1,73 @@
-# Secrets & environment files
+# Environment variables and confidential credentials
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
+secrets.json
+credentials.json
 
-# Python caches & virtual environments
+# Python cache and compiled files
 __pycache__/
 *.py[cod]
 *$py.class
-.venv/
+
+# Python virtual environments
 venv/
+.venv/
 env/
+.conda/
 
-# Large dataset CSV (upload separately via SCP)
+# Large datasets
 dataset/*.csv
+dataset/*.parquet
+dataset/*.zip
+dataset/*.gz
 
-# Logs & misc
+# Database backups and dumps
+*.dump
+*.bak
+*.sql.gz
+*_backup.sql
+*_dump.sql
+backups/
+backup/
+
+# Logs and temporary files
 *.log
-node_modules/
-.matplotlib/
+logs/
+*.tmp
+*.temp
+
+# IDE and editor settings
+.vscode/
+.idea/
+.history/
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# Testing and cache files
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Compressed project backups
+*.zip
+*.rar
+*.7z
+
+# Retain essential deployment and ML files
+!.env.example
+!database.sql
+!models/*.joblib
+!models/model_metrics.json
