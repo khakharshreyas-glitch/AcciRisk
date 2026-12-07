@@ -22,9 +22,11 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+# This defines the directory where the backend file is located.
 BASE_DIR = Path(__file__).resolve().parent
 
 
+# This function loads environment variables from the project's .env file.
 def load_env():
     env_path = BASE_DIR / ".env"
     if not env_path.exists():
@@ -36,8 +38,11 @@ def load_env():
             os.environ.setdefault(parts[0].strip(), parts[1].strip())
 
 
+# This loads the environment variables before database configuration.
 load_env()
 
+
+# This function reads a required environment variable and errors if it is missing.
 def require_env(name: str) -> str:
     val = os.getenv(name, "").strip()
     if not val:
@@ -45,6 +50,7 @@ def require_env(name: str) -> str:
     return val
 
 
+# This dictionary stores the MySQL database connection settings.
 DB_CFG = {
     "host": os.getenv("DB_HOST", "127.0.0.1").strip() or "127.0.0.1",
     "port": int(os.getenv("DB_PORT", "3306")),
@@ -52,20 +58,28 @@ DB_CFG = {
     "password": require_env("DB_PASSWORD"),
     "database": require_env("DB_NAME"),
 }
+
+# These variables store analyst credentials and the session expiration duration.
 ANALYST_EMAIL = os.getenv("ANALYST_EMAIL", "").strip().lower()
 ANALYST_PASSWORD = os.getenv("ANALYST_PASSWORD", "")
 SESSION_TTL_SECONDS = int(os.getenv("SESSION_TTL_SECONDS", "86400"))
 
+# This loads the trained machine learning model and its expected feature names.
 model = joblib.load(BASE_DIR / "models" / "saferoute_best_model.joblib")
 feature_names = joblib.load(BASE_DIR / "models" / "saferoute_features.joblib")
+
+# This dictionary temporarily stores active login sessions.
 SESSIONS: Dict[str, Dict[str, Any]] = {}
 
+# This dictionary maps severity numbers to readable descriptions.
 SEVERITY_LABELS = {
     1: "Level 1 — Minimal Traffic Impact",
     2: "Level 2 — Moderate Traffic Impact",
     3: "Level 3 — Significant Traffic Impact",
     4: "Level 4 — Major / Severe Traffic Impact",
 }
+
+# This list identifies the numerical features used by the machine learning model.
 NUMERIC_COLS = [
     "Start_Lat", "Start_Lng", "Temperature(F)", "Humidity(%)", "Pressure(in)", "Visibility(mi)",
     "Wind_Speed(mph)", "Precipitation(in)", "Hour", "Month", "DayOfWeek", "Rush_Hour", "Weekend",
@@ -73,10 +87,14 @@ NUMERIC_COLS = [
     "Dark_Low_Visibility", "Temperature(F)_invalid", "Pressure(in)_invalid", "Visibility(mi)_invalid",
     "Wind_Speed(mph)_invalid", "Precipitation(in)_invalid",
 ]
+
+# This list contains road-related features used during model prediction.
 ROAD_FLAGS = [
     "Amenity", "Bump", "Crossing", "Give_Way", "Junction", "No_Exit", "Railway",
     "Roundabout", "Station", "Stop", "Traffic_Calming", "Traffic_Signal", "Turning_Loop",
 ]
+
+# This dictionary stores preset US cities and their latitude-longitude coordinates.
 PRESET_CITIES = {
     "los angeles, ca": {"lat": 34.0537, "lng": -118.2428, "label": "Los Angeles, CA"},
     "san diego, ca": {"lat": 32.7157, "lng": -117.1611, "label": "San Diego, CA"},
@@ -92,6 +110,7 @@ PRESET_CITIES = {
     "austin, tx": {"lat": 30.2672, "lng": -97.7431, "label": "Austin, TX"},
 }
 
+# This creates the FastAPI application and defines its title, description, and version.
 app = FastAPI(
     title="AcciRisk — Road Accident Severity Prediction and Risk Factor Analysis",
     description="Predict Severity. Assess Risk. Prioritize Safety.",
@@ -100,6 +119,8 @@ app = FastAPI(
 
 
 # --- Database & Auth Helpers ---
+
+# This function creates a connection to the configured MySQL database.
 def get_db():
     return mysql.connector.connect(
         host=DB_CFG["host"], port=DB_CFG["port"], user=DB_CFG["user"],
@@ -107,6 +128,7 @@ def get_db():
     )
 
 
+# This function executes SQL queries and handles fetching results or committing changes.
 def db_query(sql: str, params: tuple = (), fetch: str = "all", commit: bool = False):
     conn = get_db()
     cur = conn.cursor(dictionary=True)
@@ -123,12 +145,14 @@ def db_query(sql: str, params: tuple = (), fetch: str = "all", commit: bool = Fa
         conn.close()
 
 
+# This function hashes a password with a random salt before storing it.
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 100000).hex()
     return salt + "$" + digest
 
 
+# This function verifies a password against its stored salted hash.
 def verify_password(password: str, stored: str) -> bool:
     if not stored or "$" not in stored:
         return False
@@ -137,6 +161,7 @@ def verify_password(password: str, stored: str) -> bool:
     return secrets.compare_digest(digest, parts[1])
 
 
+# This function creates the configured analyst account if it does not already exist.
 def ensure_analyst():
     if not ANALYST_EMAIL or not ANALYST_PASSWORD:
         return
@@ -149,9 +174,11 @@ def ensure_analyst():
         )
 
 
+# This creates the analyst account during backend startup if necessary.
 ensure_analyst()
 
 
+# This function creates a random login token and records its expiration time.
 def create_session(user: Dict[str, Any]) -> str:
     now = time.time()
     expired = [tok for tok, sess in SESSIONS.items() if sess["expires_at"] <= now]
@@ -162,12 +189,14 @@ def create_session(user: Dict[str, Any]) -> str:
     return tok
 
 
+# This function extracts the bearer token from the Authorization header.
 def get_token(auth: Optional[str]) -> str:
     if auth and auth.startswith("Bearer "):
         return auth[7:].strip()
     return ""
 
 
+# This function validates the login token and returns the current user.
 def require_auth(auth: Optional[str]) -> Dict[str, Any]:
     tok = get_token(auth)
     session = SESSIONS.get(tok)
@@ -179,6 +208,7 @@ def require_auth(auth: Optional[str]) -> Dict[str, Any]:
     return session["user"]
 
 
+# This function checks whether the authenticated user has the safety analyst role.
 def require_analyst(auth: Optional[str]) -> Dict[str, Any]:
     user = require_auth(auth)
     if user["role"] != "safety_analyst":
@@ -187,17 +217,21 @@ def require_analyst(auth: Optional[str]) -> Dict[str, Any]:
 
 
 # --- Request Schemas ---
+
+# This class defines the data fields required for user registration.
 class RegisterReq(BaseModel):
     name: str
     email: str
     password: str
 
 
+# This class defines the data fields required for user login.
 class LoginReq(BaseModel):
     email: str
     password: str
 
 
+# This class defines the simplified input fields used for severity prediction.
 class SimplePredictReq(BaseModel):
     date_time: str
     state: str
@@ -209,31 +243,38 @@ class SimplePredictReq(BaseModel):
     weather_condition: str
 
 
+# This class defines a request containing the complete model feature dictionary.
 class FullPredictReq(BaseModel):
     data: Dict[str, Any]
 
 
+# This class defines the start and end locations for route comparison.
 class RouteReq(BaseModel):
     start_location: str
     end_location: str
 
 
+# This class defines the fields required to submit a road-safety concern.
 class InvCreateReq(BaseModel):
     title: str
     description: str
     location: Optional[str] = None
 
 
+# This class defines the fields an analyst uses to update an investigation.
 class InvUpdateReq(BaseModel):
     status: str
     analyst_response: str = ""
 
 
+# This class defines the analyst note field for a prediction record.
 class NoteReq(BaseModel):
     analyst_notes: str = ""
 
 
 # --- ML Prediction Helpers ---
+
+# This function maps free-text weather into a category understood by the ML model.
 def map_weather(text: str) -> str:
     w = (text or "Unknown").strip().lower()
     if "thunder" in w or "storm" in w:
@@ -251,6 +292,7 @@ def map_weather(text: str) -> str:
     return "Other_Unknown"
 
 
+# This function builds the complete model feature row from simplified prediction inputs.
 def build_feature_row(p: SimplePredictReq) -> Dict[str, Any]:
     try:
         dt = datetime.fromisoformat(p.date_time.strip().replace("Z", "+00:00"))
@@ -298,22 +340,31 @@ def build_feature_row(p: SimplePredictReq) -> Dict[str, Any]:
         "Sunrise_Sunset": light, "Civil_Twilight": light,
         "Nautical_Twilight": light, "Astronomical_Twilight": light,
     }
+
+    # This loop initializes every road-related feature expected by the model.
     for flag in ROAD_FLAGS:
         row[flag] = False
+
     return row
 
 
+# This function orders the model features, performs the prediction, and formats the model output.
 def run_ml(feature_dict: Dict[str, Any], mode: str) -> Dict[str, Any]:
     ordered: Dict[str, Any] = {}
     for col in feature_names:
         ordered[col] = feature_dict.get(col, None)
 
     df_in = pd.DataFrame([ordered], columns=feature_names)
+
+    # This converts the model's numerical columns into numeric values.
     for col in NUMERIC_COLS:
         if col in df_in.columns:
             df_in[col] = pd.to_numeric(df_in[col], errors="coerce")
 
+    # This uses the trained model to predict the accident severity.
     pred = int(model.predict(df_in)[0])
+
+    # This extracts the decision scores if the model supports them.
     scores = None
     if hasattr(model, "decision_function"):
         raw = np.atleast_1d(model.decision_function(df_in)[0])
@@ -321,6 +372,7 @@ def run_ml(feature_dict: Dict[str, Any], mode: str) -> Dict[str, Any]:
         for v in raw:
             scores.append(round(float(v), 4))
 
+    # This returns the predicted severity and supporting model information.
     return {
         "predicted_severity": pred,
         "severity_label": SEVERITY_LABELS.get(pred, "Level " + str(pred)),
@@ -332,10 +384,13 @@ def run_ml(feature_dict: Dict[str, Any], mode: str) -> Dict[str, Any]:
 
 
 # --- Route Geometry & Exposure Helpers ---
+
+# This function checks whether coordinates are within the supported continental US bounds.
 def in_us(lat: float, lng: float) -> bool:
     return (24.0 <= lat <= 50.0) and (-125.0 <= lng <= -66.0)
 
 
+# This function converts a preset, coordinate pair, or place name into location coordinates.
 def resolve_location(text: str) -> Dict[str, Any]:
     q = (text or "").strip()
     if not q:
@@ -354,12 +409,15 @@ def resolve_location(text: str) -> Dict[str, Any]:
             except ValueError:
                 pass
 
+    # This sends the location query to the OpenStreetMap Nominatim geocoding service.
     r = requests.get(
         "https://nominatim.openstreetmap.org/search",
         params={"format": "json", "countrycodes": "us", "limit": 1, "q": q},
         headers={"User-Agent": "AcciRisk/1.0"},
         timeout=10,
     )
+
+    # This handles failed location searches and validates the returned coordinates.
     if r.status_code != 200 or not r.json():
         raise HTTPException(status_code=404, detail='No US location found for "' + q + '".')
     top = r.json()[0]
@@ -369,6 +427,7 @@ def resolve_location(text: str) -> Dict[str, Any]:
     return {"lat": lat, "lng": lng, "label": top["display_name"]}
 
 
+# This function calculates the approximate distance between a point and a route segment.
 def seg_dist_km(plat: float, plng: float, alat: float, alng: float, blat: float, blng: float) -> float:
     cos_lat = math.cos(((alat + blat) * 0.5 * math.pi) / 180.0)
     px, py = (plng - alng) * 111.32 * cos_lat, (plat - alat) * 111.32
@@ -380,22 +439,26 @@ def seg_dist_km(plat: float, plng: float, alat: float, alng: float, blat: float,
     return math.hypot(px - t * bx, py - t * by)
 
 
+# This function counts historical accidents close to the sampled route corridor.
 def route_exposure(coords: List[List[float]]) -> Dict[str, Any]:
     step = max(1, math.ceil(len(coords) / 80))
     pts = coords[::step]
     if pts[-1] != coords[-1]:
         pts.append(coords[-1])
 
+    # This extracts latitude and longitude values from the route's sampled coordinates.
     lats, lngs = [], []
     for p in pts:
         lngs.append(p[0])
         lats.append(p[1])
 
+    # This retrieves accident records within a bounding area around the route.
     rows = db_query(
         "SELECT start_lat, start_lng, severity FROM accidents WHERE start_lat BETWEEN %s AND %s AND start_lng BETWEEN %s AND %s",
         (min(lats) - 0.015, max(lats) + 0.015, min(lngs) - 0.015, max(lngs) + 0.015),
     )
 
+    # This checks which accidents are within 0.5 km of route segments.
     tot, sev = 0, 0
     for r in rows:
         alat, alng = float(r["start_lat"]), float(r["start_lng"])
@@ -405,9 +468,12 @@ def route_exposure(coords: List[List[float]]) -> Dict[str, Any]:
                 if int(r["severity"]) >= 3:
                     sev += 1
                 break
+
+    # This returns total and severe accident exposure counts.
     return {"total_accidents_near_route": tot, "severe_accidents_near_route": sev, "corridor_km": 0.5}
 
 
+# This function finds an alternative route with lower severe and no greater total accident exposure.
 def find_safer_route(route_list: list, orig_exp: Dict[str, Any]):
     best_route, best_exp = None, None
     for cand in route_list:
@@ -418,6 +484,7 @@ def find_safer_route(route_list: list, orig_exp: Dict[str, Any]):
     return best_route, best_exp
 
 
+# This function formats route distance, time, geometry, and accident exposure for the API response.
 def format_route_summary(route_obj: Dict[str, Any], exp: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "distance_km": round(route_obj["distance"] / 1000, 2),
@@ -430,21 +497,26 @@ def format_route_summary(route_obj: Dict[str, Any], exp: Dict[str, Any]) -> Dict
 
 
 # --- Static & Health Endpoints ---
+
+# This endpoint serves the frontend homepage.
 @app.get("/")
 def serve_index():
     return FileResponse(BASE_DIR / "index.html")
 
 
+# This endpoint serves the frontend CSS stylesheet.
 @app.get("/style.css")
 def serve_css():
     return FileResponse(BASE_DIR / "style.css")
 
 
+# This endpoint serves the frontend JavaScript file.
 @app.get("/script.js")
 def serve_js():
     return FileResponse(BASE_DIR / "script.js")
 
 
+# This endpoint checks whether the backend, model, and database are healthy.
 @app.get("/health")
 @app.get("/api/health")
 def health_check():
@@ -474,6 +546,7 @@ def health_check():
     }
 
 
+# This endpoint returns the backend status and database table counts.
 @app.get("/api/status")
 def api_status():
     counts = db_query(
@@ -485,17 +558,21 @@ def api_status():
     return {"api": "AcciRisk", "status": "running", "database": DB_CFG["database"], "table_counts": counts, "ml_model": "Linear SVM", "expected_features": len(feature_names)}
 
 
+# This endpoint predicts severity using a full set of model features.
 @app.post("/predict")
 def predict_full(req: FullPredictReq):
     return run_ml(req.data, "full_46_features")
 
 
+# This endpoint predicts severity using the simplified request fields.
 @app.post("/predict-simple")
 def predict_simple(req: SimplePredictReq):
     return run_ml(build_feature_row(req), "simple_8_inputs")
 
 
 # --- Auth Endpoints ---
+
+# This endpoint registers a new road user and starts their login session.
 @app.post("/api/auth/register", status_code=201)
 def register(req: RegisterReq):
     name, email = req.name.strip(), req.email.strip().lower()
@@ -510,6 +587,7 @@ def register(req: RegisterReq):
     return {"token": tok, "user": user}
 
 
+# This endpoint authenticates an existing user and starts their login session.
 @app.post("/api/auth/login")
 def login(req: LoginReq):
     row = db_query("SELECT id, name, email, password_hash, role FROM users WHERE email = %s", (req.email.strip().lower(),), fetch="one")
@@ -520,18 +598,22 @@ def login(req: LoginReq):
     return {"token": tok, "user": user}
 
 
+# This endpoint removes the current login session.
 @app.post("/api/auth/logout")
 def logout(authorization: Optional[str] = Header(default=None)):
     SESSIONS.pop(get_token(authorization), None)
     return {"message": "Logged out."}
 
 
+# This endpoint returns the profile of the currently authenticated user.
 @app.get("/api/auth/me")
 def auth_me(authorization: Optional[str] = Header(default=None)):
     return {"user": require_auth(authorization)}
 
 
 # --- Main Feature Endpoints ---
+
+# This endpoint authenticates a user, predicts severity, saves the prediction, and returns historical context.
 @app.post("/api/predict")
 def app_predict(req: SimplePredictReq, authorization: Optional[str] = Header(default=None)):
     user = require_auth(authorization)
@@ -539,16 +621,20 @@ def app_predict(req: SimplePredictReq, authorization: Optional[str] = Header(def
     if len(st) < 2 or not (-90 <= req.latitude <= 90) or not (-180 <= req.longitude <= 180) or not (-100 <= req.temperature <= 140) or not (0 <= req.humidity <= 100) or not (0 <= req.visibility <= 100):
         raise HTTPException(status_code=400, detail="Invalid prediction input values.")
 
+    # This runs the trained ML model using the generated feature row.
     ml = run_ml(build_feature_row(req), "simple_8_inputs")
     dt_str = req.date_time.strip().replace("T", " ")[:19]
     if len(dt_str) == 16:
         dt_str += ":00"
 
+    # This stores the prediction in the database for history and audit purposes.
     pid, _ = db_query(
         "INSERT INTO predictions (user_id, accident_datetime, state, latitude, longitude, temperature_f, humidity_pct, visibility_mi, weather_condition, predicted_severity) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
         (user["id"], dt_str, st, req.latitude, req.longitude, req.temperature, req.humidity, req.visibility, req.weather_condition.strip(), ml["predicted_severity"]),
         commit=True,
     )
+
+    # This fetches state-level accident totals and severe-weather statistics.
     stats = db_query("SELECT COUNT(*) AS tot, SUM(CASE WHEN severity>=3 THEN 1 ELSE 0 END) AS sev FROM accidents WHERE state=%s", (st,), fetch="one")
     top_w = db_query("SELECT weather_condition, COUNT(*) AS severe_count FROM accidents WHERE state=%s AND severity>=3 AND weather_condition IS NOT NULL GROUP BY weather_condition ORDER BY severe_count DESC LIMIT 3", (st,))
     tot, sev = int(stats["tot"] or 0), int(stats["sev"] or 0)
@@ -556,6 +642,7 @@ def app_predict(req: SimplePredictReq, authorization: Optional[str] = Header(def
     if tot > 0:
         share_pct = round((sev / tot) * 100, 2)
 
+    # This returns the prediction and historical accident context to the frontend.
     return {
         "prediction_id": pid,
         "predicted_severity": ml["predicted_severity"],
@@ -568,10 +655,15 @@ def app_predict(req: SimplePredictReq, authorization: Optional[str] = Header(def
     }
 
 
+# This endpoint compares routes based on their historical accident exposure.
 @app.post("/api/routes/compare")
 def compare_routes(req: RouteReq, authorization: Optional[str] = Header(default=None)):
     require_auth(authorization)
+
+    # This resolves the entered start and end locations into coordinates.
     sc, ec = resolve_location(req.start_location), resolve_location(req.end_location)
+
+    # This requests possible driving routes from the OSRM routing service.
     r = requests.get(f"https://router.project-osrm.org/route/v1/driving/{sc['lng']},{sc['lat']};{ec['lng']},{ec['lat']}?alternatives=3&overview=full&geometries=geojson", timeout=15)
     routes = []
     if r.status_code == 200:
@@ -579,6 +671,7 @@ def compare_routes(req: RouteReq, authorization: Optional[str] = Header(default=
     if not routes:
         raise HTTPException(status_code=404, detail="No US road route found.")
 
+    # This evaluates the accident exposure of the original route.
     orig = routes[0]
     oe = route_exposure(orig["geometry"]["coordinates"])
     res: Dict[str, Any] = {
@@ -587,7 +680,10 @@ def compare_routes(req: RouteReq, authorization: Optional[str] = Header(default=
         "disclaimer": "Based on historical US accidents within 0.5 km of route geometry. Lower historical exposure does not guarantee safety.",
     }
 
+    # This checks the OSRM-provided alternatives for a route with lower exposure.
     best_alt, best_exp = find_safer_route(routes[1:], oe)
+
+    # This tries additional detour waypoints if no safer route is found initially.
     if best_alt is None:
         dlat, dlng = ec["lat"] - sc["lat"], ec["lng"] - sc["lng"]
         norm = math.hypot(dlat, dlng)
@@ -605,16 +701,19 @@ def compare_routes(req: RouteReq, authorization: Optional[str] = Header(default=
                     extra.append(vroutes[0])
         best_alt, best_exp = find_safer_route(extra, oe)
 
+    # This returns a message if no alternative route has lower accident exposure.
     if best_alt is None:
         res["summary"] = "Original (Red) route already has lower severe and total historical accident exposure than checked alternatives; no safer alternative is suggested."
         return res
 
+    # This returns the selected alternative route and its exposure comparison.
     res["alternative_available"] = True
     res["alternative_route"] = format_route_summary(best_alt, best_exp)
     res["summary"] = f"Lower-exposure alternative (Green) has {best_exp['severe_accidents_near_route']} severe ({best_exp['total_accidents_near_route']} total) vs {oe['severe_accidents_near_route']} severe ({oe['total_accidents_near_route']} total) on original."
     return res
 
 
+# This endpoint provides hotspot information with details determined by the user role.
 @app.get("/api/hotspots")
 def get_hotspots(state: str = "CA", authorization: Optional[str] = Header(default=None)):
     user = require_auth(authorization)
@@ -622,6 +721,7 @@ def get_hotspots(state: str = "CA", authorization: Optional[str] = Header(defaul
     if len(st) != 2 or not st.isalpha():
         raise HTTPException(status_code=400, detail="Invalid 2-letter US state code.")
 
+    # This query groups accident records into detailed hotspot clusters for analysts.
     if user["role"] == "safety_analyst":
         rows = db_query(
             "SELECT ROUND(start_lat,3) AS lat, ROUND(start_lng,3) AS lng, COALESCE(MAX(city),'Unknown') AS city, "
@@ -644,6 +744,8 @@ def get_hotspots(state: str = "CA", authorization: Optional[str] = Header(defaul
                 "total_accidents": tot, "severe_accidents": sev, "severe_rate_pct": round((sev / tot) * 100, 1),
                 "night_accidents": night, "junction_signal_count": int(r["junc"] or 0), "priority_action": action,
             })
+
+        # This retrieves the peak severe-accident hours and weather conditions for analysts.
         hrs = db_query("SELECT HOUR(start_time) AS hr, COUNT(*) AS cnt FROM accidents WHERE state=%s AND severity>=3 AND start_time IS NOT NULL GROUP BY HOUR(start_time) ORDER BY cnt DESC LIMIT 3", (st,))
         wth = db_query("SELECT weather_condition, COUNT(*) AS cnt FROM accidents WHERE state=%s AND severity>=3 AND weather_condition IS NOT NULL GROUP BY weather_condition ORDER BY cnt DESC LIMIT 3", (st,))
         peak_hours, top_weather = [], []
@@ -651,8 +753,11 @@ def get_hotspots(state: str = "CA", authorization: Optional[str] = Header(defaul
             peak_hours.append(f"{int(h['hr']):02d}:00 ({h['cnt']})")
         for w in wth:
             top_weather.append(f"{w['weather_condition']} ({w['cnt']})")
+
+        # This returns the detailed analyst hotspot data and insights.
         return {"state": st, "view_mode": "analyst_detailed", "description": "Toll Officer / Admin Corridor Priority: Top 15 high-severity stretches.", "toll_insights": {"peak_hours": peak_hours, "top_weather": top_weather}, "hotspots": spots}
 
+    # This query retrieves a simplified hotspot summary for ordinary road users.
     rows = db_query("SELECT ROUND(start_lat,2) AS lat, ROUND(start_lng,2) AS lng, COALESCE(MAX(city),'Unknown') AS city, COUNT(*) AS tot FROM accidents WHERE state=%s GROUP BY ROUND(start_lat,2), ROUND(start_lng,2) ORDER BY tot DESC LIMIT 5", (st,))
     spots = []
     for r in rows:
@@ -661,9 +766,12 @@ def get_hotspots(state: str = "CA", authorization: Optional[str] = Header(defaul
         if tot >= 120:
             zone = "High Density"
         spots.append({"lat": float(r["lat"]), "lng": float(r["lng"]), "city": r["city"], "total_accidents": tot, "zone_level": zone})
+
+    # This returns the simplified hotspot data for road users.
     return {"state": st, "view_mode": "road_user_summary", "description": "Road User Awareness: Top 5 ~1km caution zones.", "hotspots": spots}
 
 
+# This endpoint retrieves safety concerns visible to the signed-in user or analyst.
 @app.get("/api/investigations")
 def list_investigations(authorization: Optional[str] = Header(default=None)):
     user = require_auth(authorization)
@@ -674,6 +782,7 @@ def list_investigations(authorization: Optional[str] = Header(default=None)):
     return {"investigations": rows}
 
 
+# This endpoint validates and stores a new road-safety concern submitted by a user.
 @app.post("/api/investigations", status_code=201)
 def create_investigation(req: InvCreateReq, authorization: Optional[str] = Header(default=None)):
     user = require_auth(authorization)
@@ -687,6 +796,7 @@ def create_investigation(req: InvCreateReq, authorization: Optional[str] = Heade
     return {"id": nid, "message": "Concern logged."}
 
 
+# This endpoint lets an analyst update a concern status and response.
 @app.put("/api/investigations/{inv_id}")
 def update_investigation(inv_id: int, req: InvUpdateReq, authorization: Optional[str] = Header(default=None)):
     analyst = require_analyst(authorization)
@@ -699,12 +809,14 @@ def update_investigation(inv_id: int, req: InvUpdateReq, authorization: Optional
     return {"message": "Investigation updated."}
 
 
+# This endpoint returns recent prediction records for safety analysts.
 @app.get("/api/predictions")
 def list_predictions(authorization: Optional[str] = Header(default=None)):
     require_analyst(authorization)
     return {"predictions": db_query("SELECT p.*, u.name AS user_name, u.email AS user_email FROM predictions p JOIN users u ON p.user_id = u.id ORDER BY p.created_at DESC LIMIT 100")}
 
 
+# This endpoint lets an analyst save a note to a prediction record.
 @app.put("/api/predictions/{pred_id}")
 def update_prediction_note(pred_id: int, req: NoteReq, authorization: Optional[str] = Header(default=None)):
     require_analyst(authorization)
@@ -714,6 +826,7 @@ def update_prediction_note(pred_id: int, req: NoteReq, authorization: Optional[s
     return {"message": "Note updated."}
 
 
+# This endpoint lets an analyst delete a prediction record.
 @app.delete("/api/predictions/{pred_id}")
 def delete_prediction(pred_id: int, authorization: Optional[str] = Header(default=None)):
     require_analyst(authorization)
@@ -723,6 +836,7 @@ def delete_prediction(pred_id: int, authorization: Optional[str] = Header(defaul
     return {"message": "Prediction deleted."}
 
 
+# This endpoint reads and returns the saved model evaluation metrics.
 @app.get("/api/model-info")
 def model_info():
     p = BASE_DIR / "models" / "model_metrics.json"
