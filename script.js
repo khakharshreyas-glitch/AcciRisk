@@ -1,25 +1,25 @@
 // AcciRisk — Simple Vanilla JavaScript (script.js)
-// This block initializes authentication state and map layer variables for the app.
 
+// stores the login token (kept in browser storage), the logged-in user and the map layers
 let authToken = localStorage.getItem("accirisk_token") || "";
 let currentUser = null;
 let routeMap = null;
 let routeLayer = null;
 let hotspotLayer = null;
 
-// This list contains US state abbreviations used by the application.
+// list of US state codes used to fill the state dropdowns
 const US_STATES = [
   "CA", "TX", "FL", "NY", "PA", "OH", "IL", "NC", "GA", "WA", "AZ", "CO", "MI", "NJ", "VA", "TN", "MA",
   "OR", "SC", "MN", "AL", "AR", "CT", "DC", "DE", "IA", "ID", "IN", "KS", "KY", "LA", "MD", "ME", "MO",
   "MS", "MT", "ND", "NE", "NH", "NM", "NV", "OK", "RI", "SD", "UT", "VT", "WI", "WV", "WY",
 ];
 
-// This helper selects an HTML element using its ID.
+// shortcut to get an HTML element by its id
 function byId(id) {
   return document.getElementById(id);
 }
 
-// This helper creates an HTML element, sets its text, and adds CSS classes.
+// shortcut to create an element with text and CSS classes
 function makeEl(tag, text, classes) {
   const el = document.createElement(tag);
   if (text !== undefined && text !== null) el.textContent = text;
@@ -27,7 +27,7 @@ function makeEl(tag, text, classes) {
   return el;
 }
 
-// This helper creates a button and attaches its click handler.
+// shortcut to create a small button with a click action
 function makeBtn(label, cls, onClick) {
   const btn = makeEl("button", label, ["btn", cls, "btn-sm"]);
   btn.type = "button";
@@ -35,7 +35,7 @@ function makeBtn(label, cls, onClick) {
   return btn;
 }
 
-// This function displays a status or error message in the page banner.
+// shows a message (info / success / error) in the top banner
 function showBanner(msg, type) {
   const b = byId("status-banner");
   b.textContent = msg;
@@ -43,7 +43,7 @@ function showBanner(msg, type) {
   b.classList.add("status-" + (type || "info"));
 }
 
-// This function runs an asynchronous task and displays errors if it fails.
+// runs any async job and shows the error in the banner if it fails
 async function runTask(fn) {
   try {
     await fn();
@@ -52,21 +52,26 @@ async function runTask(fn) {
   }
 }
 
-// This function sends API requests and includes the saved authentication token.
+// calls the backend API and attaches the login token to every request
 async function apiFetch(url, method, bodyObj) {
+  // build the request headers (JSON + login token)
   const headers = { "Content-Type": "application/json" };
   if (authToken) headers.Authorization = "Bearer " + authToken;
+  // build the request options, add the body only when data is being sent
   const opt = { method: method || "GET", headers: headers };
   if (bodyObj) opt.body = JSON.stringify(bodyObj);
 
+  // send the request and read the JSON reply
   const resp = await fetch(url, opt);
   const data = await resp.json().catch(() => ({}));
+  // if the server returns an error, throw it so the banner can show it
   if (!resp.ok) throw new Error(data.detail || data.error || "Request failed");
   return data;
 }
 
-// This function renders dashboard statistic tiles inside the selected container.
+// draws the small stat boxes (label + value) inside a container
 function renderTiles(boxId, pairs) {
+  // clear the container, then add one tile per label/value pair
   const box = byId(boxId);
   box.textContent = "";
   pairs.forEach((p) => {
@@ -78,14 +83,18 @@ function renderTiles(boxId, pairs) {
 }
 
 // --- 1. Auth & Role UI ---
-// This function loads system status and updates the operations KPI strip.
+// updates the top KPI strip (records, role, pending concerns, scans)
 function refreshOpsStrip() {
+  // do nothing if nobody is logged in
   if (!currentUser) return;
   runTask(async () => {
+    // get the table counts from the backend
     const st = await apiFetch("/api/status", "GET");
     const c = st.table_counts;
+    // pick the role name to display
     let roleText = "Road User";
     if (currentUser.role === "safety_analyst") roleText = "Toll Officer / Admin";
+    // show the four KPI tiles
     renderTiles("ops-kpi-strip", [
       ["US Highway Records", c.accidents.toLocaleString()],
       ["Active Role", roleText],
@@ -95,12 +104,14 @@ function refreshOpsStrip() {
   });
 }
 
-// This function adjusts visible sections and controls based on the signed-in user role.
+// shows or hides sections depending on who is logged in (guest / road user / officer)
 function updateRoleUI() {
+  // get the role badge and the list of sections to show or hide
   const badge = byId("role-badge");
   const sections = ["ops-kpi-strip", "scanner-section", "route-section", "investigation-section"];
   badge.classList.remove("badge-guest", "badge-user", "badge-analyst");
 
+  // guest: show login forms, hide everything else and clear the map
   if (!currentUser) {
     badge.textContent = "Guest (Sign In Required)";
     badge.classList.add("badge-guest");
@@ -113,6 +124,7 @@ function updateRoleUI() {
     return;
   }
 
+  // officer: show the audit log and the officer action column
   if (currentUser.role === "safety_analyst") {
     badge.textContent = "Toll Officer / Admin · " + currentUser.name;
     badge.classList.add("badge-analyst");
@@ -120,28 +132,33 @@ function updateRoleUI() {
     byId("inv-action-col").classList.remove("hidden");
     loadPredictionHistory();
   } else {
+    // normal road user: hide the officer-only parts
     badge.textContent = "Road User · " + currentUser.name;
     badge.classList.add("badge-user");
     byId("history-section").classList.add("hidden");
     byId("inv-action-col").classList.add("hidden");
   }
 
+  // logged in: show logout, hide the forms, show the session summary and sections
   byId("logout-btn").classList.remove("hidden");
   byId("auth-forms").classList.add("hidden");
   byId("logged-in-summary").textContent = "Active Session: " + currentUser.name + " (" + currentUser.email + ")";
   byId("logged-in-summary").classList.remove("hidden");
   sections.forEach((id) => byId(id).classList.remove("hidden"));
 
+  // load the map and all data panels for the logged-in user
   initRouteMap();
   refreshOpsStrip();
   loadInvestigations();
   handleLoadHotspots();
 }
 
-// This function submits login or registration details and stores the returned token.
+// sends login / register details, saves the token and opens the app
 function submitAuth(url, bodyObj, msg) {
+  // hide any old message
   byId("status-banner").classList.add("hidden");
   runTask(async () => {
+    // call the API, save the token and the user, then refresh the screen
     const data = await apiFetch(url, "POST", bodyObj);
     authToken = data.token;
     localStorage.setItem("accirisk_token", authToken);
@@ -152,11 +169,13 @@ function submitAuth(url, bodyObj, msg) {
 }
 
 // --- 2. Severity Scanner ---
-// This function submits accident inputs and displays the severity prediction result.
+// reads the scanner form, calls the ML model API and shows the severity result
 function handlePredict(event) {
+  // stop the page from reloading when the form is submitted
   event.preventDefault();
   byId("status-banner").classList.add("hidden");
   runTask(async () => {
+    // send the form inputs to the backend model
     const res = await apiFetch("/api/predict", "POST", {
       date_time: byId("pred-datetime").value, state: byId("pred-state").value,
       latitude: Number(byId("pred-lat").value), longitude: Number(byId("pred-lng").value),
@@ -164,6 +183,7 @@ function handlePredict(event) {
       visibility: Number(byId("pred-visibility").value), weather_condition: byId("pred-weather").value,
     });
 
+    // show the predicted level in a colored badge
     const sev = res.predicted_severity;
     const badge = byId("severity-badge");
     badge.textContent = "Severity " + sev;
@@ -172,14 +192,17 @@ function handlePredict(event) {
     byId("severity-text").textContent = res.severity_label + " (Record #" + res.prediction_id + ")";
     byId("prediction-disclaimer").textContent = res.disclaimer;
 
+    // highlight the matching step on the 1-4 severity meter
     document.querySelectorAll(".meter-step").forEach((s) => {
       s.classList.remove("active-1", "active-2", "active-3", "active-4");
       if (Number(s.dataset.level) === sev) s.classList.add("active-" + sev);
     });
 
+    // show historical crash stats for that state
     const h = res.historical_context;
     const wTxt = h.top_severe_weather.map((w) => w.weather_condition + " (" + w.severe_count + ")").join(", ");
     byId("historical-risk-box").textContent = "Historical " + h.state + ": " + h.total_accidents.toLocaleString() + " crashes, " + h.severe_share_pct + "% severe. Top weather: " + (wTxt || "N/A");
+    // reveal the result box, refresh the counts and the officer audit log
     byId("prediction-result").classList.remove("hidden");
     refreshOpsStrip();
     if (currentUser && currentUser.role === "safety_analyst") loadPredictionHistory();
@@ -187,26 +210,30 @@ function handlePredict(event) {
 }
 
 // --- 3. Route Comparison & Toll Hotspots ---
-// This function initializes the Leaflet map and its route and hotspot layers.
+// creates the Leaflet map once (US view) with route and hotspot layers
 function initRouteMap() {
+  // skip if the map library did not load
   if (typeof L === "undefined") return;
+  // first time only: create the map, add map tiles and two empty layers
   if (!routeMap) {
     routeMap = L.map("route-map").setView([39.5, -98.35], 4);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "&copy; OpenStreetMap" }).addTo(routeMap);
     routeLayer = L.layerGroup().addTo(routeMap);
     hotspotLayer = L.layerGroup().addTo(routeMap);
   }
+  // fix the map size in case it was hidden before
   routeMap.invalidateSize();
 }
 
-// This function draws a route line on the map with its color and popup label.
+// draws one route as a colored line on the map with a popup label
 function drawRouteLine(geom, clr, lbl) {
   return L.polyline(geom.coordinates.map((p) => [p[1], p[0]]), { color: clr, weight: 5, opacity: 0.85 }).bindPopup(lbl).addTo(routeLayer);
 }
 
-// This function requests route comparison and displays route distance and accident exposure.
+// asks the backend to compare routes and shows distance + accident counts
 function handleRouteCompare(event) {
   event.preventDefault();
+  // disable the button and show a loading message
   const box = byId("route-summary-box");
   const btn = byId("route-submit-btn");
   btn.disabled = true;
@@ -215,53 +242,63 @@ function handleRouteCompare(event) {
   box.classList.remove("hidden");
 
   runTask(async () => {
+    // send the start and end place names to the backend
     const res = await apiFetch("/api/routes/compare", "POST", {
       start_location: byId("route-start").value.trim(),
       end_location: byId("route-end").value.trim(),
     });
+    // clear old routes and mark the start and end points
     initRouteMap();
     routeLayer.clearLayers();
     L.circleMarker([res.start.lat, res.start.lng], { radius: 6, color: "#fff" }).bindPopup("Start").addTo(routeLayer);
     L.circleMarker([res.end.lat, res.end.lng], { radius: 6, color: "#fff" }).bindPopup("End").addTo(routeLayer);
 
+    // draw the original route in red and show its details
     const o = res.original_route;
     let bounds = drawRouteLine(o.geometry, "#ef4444", "Original (" + o.distance_km + " km)").getBounds();
     box.textContent = "";
     box.appendChild(makeEl("p", "Original Route (Red): " + o.distance_km + " km, ~" + o.duration_min + " min | " + o.total_accidents_near_route + " accidents (" + o.severe_accidents_near_route + " severe)", ["route-info", "route-orig"]));
 
+    // if a safer alternative exists, draw it in green and show its details
     if (res.alternative_available && res.alternative_route) {
       const a = res.alternative_route;
       bounds = bounds.extend(drawRouteLine(a.geometry, "#22c55e", "Alternative (" + a.distance_km + " km)").getBounds());
       box.appendChild(makeEl("p", "Alternative Route (Green): " + a.distance_km + " km, ~" + a.duration_min + " min | " + a.total_accidents_near_route + " accidents (" + a.severe_accidents_near_route + " severe)", ["route-info", "route-alt"]));
     }
+    // zoom the map to fit the routes and show the summary text
     routeMap.fitBounds(bounds, { padding: [24, 24] });
     box.appendChild(makeEl("p", res.summary + " " + res.disclaimer));
   }).finally(() => {
+    // put the button back to normal when finished
     btn.disabled = false;
     btn.textContent = "Compare Routes";
   });
 }
 
-// This function selects a CSS class based on the recommended safety action.
+// returns the CSS color class for the recommended action (CCTV / patrol / routine)
 function getPriorityClass(action) {
   if (action.indexOf("CCTV") !== -1) return "prio-cctv";
   if (action.indexOf("Patrol") !== -1) return "prio-patrol";
   return "prio-routine";
 }
 
-// This function fetches accident hotspots and renders them for the user role.
+// loads accident hotspots from the backend and shows them on the map and table
 function handleLoadHotspots() {
+  // disable the button while loading
   const btn = byId("load-hotspots-btn");
   btn.disabled = true;
   btn.textContent = "Loading...";
 
   runTask(async () => {
+    // get the hotspots for the selected state
     const res = await apiFetch("/api/hotspots?state=" + byId("hotspot-state").value, "GET");
     initRouteMap();
     hotspotLayer.clearLayers();
+    // officers get the detailed view, road users get a simple one
     const isAdmin = res.view_mode === "analyst_detailed";
     byId("hotspot-role-note").textContent = res.description + " (" + res.hotspots.length + " in " + res.state + ")";
 
+    // show the peak hours and severe weather note for officers only
     const tollNote = byId("toll-ops-note");
     if (isAdmin && res.toll_insights) {
       tollNote.textContent = "Toll Dispatch — Peak Severe Hours: " + res.toll_insights.peak_hours.join(", ") + " | Severe Weather: " + res.toll_insights.top_weather.join(", ");
@@ -270,6 +307,7 @@ function handleLoadHotspots() {
       tollNote.classList.add("hidden");
     }
 
+    // clear the table and build the header row (columns differ by role)
     const thead = byId("hotspot-thead");
     const tbody = byId("hotspot-tbody");
     thead.textContent = "";
@@ -281,11 +319,13 @@ function handleLoadHotspots() {
     cols.forEach((c) => headTr.appendChild(makeEl("th", c)));
     thead.appendChild(headTr);
 
+    // add one table row and one map circle for each hotspot
     const pts = [];
     res.hotspots.forEach((s, i) => {
       pts.push([s.lat, s.lng]);
       const tr = makeEl("tr");
       tr.appendChild(makeEl("td", String(i + 1)));
+      // officer view: street, counts, priority label and a red circle
       if (isAdmin) {
         tr.appendChild(makeEl("td", s.city + " · " + s.street));
         tr.appendChild(makeEl("td", String(s.total_accidents)));
@@ -297,6 +337,7 @@ function handleLoadHotspots() {
         tr.appendChild(pTd);
         L.circleMarker([s.lat, s.lng], { radius: 10, color: "#ef4444", fillColor: "#ef4444", fillOpacity: 0.45 }).bindPopup(s.city + " · " + s.street + " (" + s.priority_action + ")").addTo(hotspotLayer);
       } else {
+        // road user view: area, zone level and an amber circle
         tr.appendChild(makeEl("td", s.city + " Area (" + s.lat.toFixed(2) + ", " + s.lng.toFixed(2) + ")"));
         tr.appendChild(makeEl("td", s.zone_level));
         tr.appendChild(makeEl("td", String(s.total_accidents)));
@@ -305,24 +346,28 @@ function handleLoadHotspots() {
       tbody.appendChild(tr);
     });
 
+    // zoom the map to all hotspots and show the table
     if (pts.length > 0) routeMap.fitBounds(L.latLngBounds(pts), { padding: [30, 30] });
     byId("hotspot-summary-box").classList.remove("hidden");
   }).finally(() => {
+    // put the button back to normal when finished
     btn.disabled = false;
     btn.textContent = "Load Toll Hotspots";
   });
 }
 
 // --- 4. Investigations & 5. Audit History CRUD ---
-// This function loads investigation records and displays their actions and statuses.
+// loads the concerns table, officers also get response and status controls
 function loadInvestigations() {
   if (!currentUser) return;
   runTask(async () => {
+    // get all concerns from the backend
     const data = await apiFetch("/api/investigations", "GET");
     const tbody = byId("investigations-tbody");
     tbody.textContent = "";
     const isAdmin = currentUser.role === "safety_analyst";
 
+    // build one table row per concern
     data.investigations.forEach((inv) => {
       const tr = makeEl("tr");
       let locText = "";
@@ -332,6 +377,7 @@ function loadInvestigations() {
       tr.appendChild(makeEl("td", inv.description));
       tr.appendChild(makeEl("td", inv.status));
       tr.appendChild(makeEl("td", inv.analyst_response || "Awaiting response"));
+      // officers get a text box, a status dropdown and an Update button
       if (isAdmin) {
         const td = makeEl("td");
         const inp = makeEl("input");
@@ -346,6 +392,7 @@ function loadInvestigations() {
         });
         td.appendChild(inp);
         td.appendChild(sel);
+        // Update button saves the response and status to the database
         td.appendChild(makeBtn("Update", "btn-primary", () => runTask(async () => {
           await apiFetch("/api/investigations/" + inv.id, "PUT", { status: sel.value, analyst_response: inp.value });
           showBanner("Concern #" + inv.id + " updated.", "success");
@@ -359,14 +406,16 @@ function loadInvestigations() {
   });
 }
 
-// This function loads the prediction audit history and its available management actions.
+// officer only: loads saved predictions with a notes box, Save and Delete buttons
 function loadPredictionHistory() {
   if (!currentUser || currentUser.role !== "safety_analyst") return;
   runTask(async () => {
+    // get the saved predictions from the backend
     const data = await apiFetch("/api/predictions", "GET");
     const tbody = byId("history-tbody");
     tbody.textContent = "";
 
+    // build one row per prediction with a notes box
     data.predictions.forEach((p) => {
       const tr = makeEl("tr");
       tr.appendChild(makeEl("td", String(p.id)));
@@ -382,10 +431,12 @@ function loadPredictionHistory() {
       tr.appendChild(tdNote);
 
       const tdAct = makeEl("td");
+      // Save button stores the officer dispatch note
       tdAct.appendChild(makeBtn("Save", "btn-primary", () => runTask(async () => {
         await apiFetch("/api/predictions/" + p.id, "PUT", { analyst_notes: note.value });
         showBanner("Saved note for #" + p.id, "success");
       })));
+      // Delete button removes the prediction record
       tdAct.appendChild(makeBtn("Delete", "btn-danger", () => runTask(async () => {
         await apiFetch("/api/predictions/" + p.id, "DELETE");
         showBanner("Deleted #" + p.id, "info");
@@ -399,10 +450,12 @@ function loadPredictionHistory() {
 }
 
 // --- 6. Model Intelligence Graphs & Confusion Matrix ---
-// This function loads model metrics and builds the model intelligence visualizations.
+// loads the model results from the backend and draws all the charts in section 6
 function loadModelIntelligence() {
   return runTask(async () => {
+    // get the saved model results
     const info = await apiFetch("/api/model-info", "GET");
+    // top tiles: dataset size, model name, accuracy, macro-F1, balanced accuracy
     renderTiles("model-stats-grid", [
       ["Dataset", info.dataset_rows.toLocaleString()],
       ["Model", info.selected_model],
@@ -411,12 +464,14 @@ function loadModelIntelligence() {
       ["Balanced Acc", (info.test_metrics.balanced_accuracy * 100).toFixed(2) + "%"],
     ]);
 
+    // donut chart: train / validation / test split percentages
     const s = info.split_counts;
     const tPct = (s.train_le_2020 / info.dataset_rows) * 100;
     const vPct = (s.val_2021 / info.dataset_rows) * 100;
     byId("split-center").textContent = Math.round(info.dataset_rows / 1000) + "k";
     byId("split-donut").style.background = "conic-gradient(#38bdf8 0% " + tPct.toFixed(1) + "%, #22c55e " + tPct.toFixed(1) + "% " + (tPct + vPct).toFixed(1) + "%, #a855f7 " + (tPct + vPct).toFixed(1) + "% 100%)";
 
+    // donut legend with colored dots
     const leg = byId("split-legend");
     leg.textContent = "";
     [["Train <= 2020", tPct, "#38bdf8"], ["Validation 2021", vPct, "#22c55e"], ["Test >= 2022", 100 - tPct - vPct, "#a855f7"]].forEach((r) => {
@@ -428,6 +483,7 @@ function loadModelIntelligence() {
       leg.appendChild(row);
     });
 
+    // area chart: macro-F1 of each algorithm
     const svg = byId("algo-area-svg");
     const lblBox = byId("algo-area-labels");
     svg.textContent = "";
@@ -448,6 +504,7 @@ function loadModelIntelligence() {
     svg.appendChild(line);
     info.algorithm_comparison.forEach((a) => lblBox.appendChild(makeEl("span", a.algorithm.split(" ")[0] + " (" + a.macro_f1.toFixed(2) + ")")));
 
+    // bubbles: recall for each severity level (bigger = better)
     const bBox = byId("recall-bubbles");
     bBox.textContent = "";
     const rec = info.test_metrics.per_class_recall;
@@ -463,6 +520,7 @@ function loadModelIntelligence() {
       bBox.appendChild(item);
     });
 
+    // bar chart: top 5 most important features
     const fBox = byId("feature-bar-chart");
     fBox.textContent = "";
     const topF = info.top_features.slice(0, 5);
@@ -480,6 +538,7 @@ function loadModelIntelligence() {
       fBox.appendChild(row);
     });
 
+    // confusion matrix table (the diagonal is correct predictions)
     const cmBody = byId("cm-tbody");
     cmBody.textContent = "";
     info.test_metrics.confusion_matrix.forEach((vals, r) => {
@@ -493,6 +552,7 @@ function loadModelIntelligence() {
       cmBody.appendChild(tr);
     });
 
+    // table comparing all the algorithms
     const cmpBody = byId("model-comparison-tbody");
     cmpBody.textContent = "";
     info.algorithm_comparison.forEach((r) => {
@@ -507,8 +567,9 @@ function loadModelIntelligence() {
 }
 
 // --- App Startup ---
-// This function wires up page events, restores authentication, and initializes app sections.
+// runs once on page load: fills dropdowns, connects buttons, restores login
 async function initApp() {
+  // fill both state dropdowns and set the default date-time to now
   [byId("pred-state"), byId("hotspot-state")].forEach((sel) => {
     US_STATES.forEach((code) => {
       const opt = makeEl("option", code);
@@ -518,6 +579,7 @@ async function initApp() {
   });
   if (!byId("pred-datetime").value) byId("pred-datetime").value = new Date().toISOString().slice(0, 16);
 
+  // login, register and logout buttons
   byId("login-form").addEventListener("submit", (e) => {
     e.preventDefault();
     submitAuth("/api/auth/login", { email: byId("login-email").value.trim(), password: byId("login-password").value }, "Signed in");
@@ -535,6 +597,7 @@ async function initApp() {
     showBanner("Logged out.", "info");
   });
 
+  // scanner quick-select: city and shift presets fill the form
   byId("pred-city-preset").addEventListener("change", (e) => {
     if (!e.target.value) return;
     const p = e.target.value.split("|");
@@ -545,6 +608,7 @@ async function initApp() {
   byId("pred-time-preset").addEventListener("change", (e) => {
     if (e.target.value) byId("pred-datetime").value = byId("pred-datetime").value.slice(0, 10) + "T" + e.target.value;
   });
+  // "Fill Sample" button puts demo values (LA, foggy evening) in the form
   byId("fill-sample-scan-btn").addEventListener("click", () => {
     byId("pred-city-preset").value = "CA|34.0537|-118.2428";
     byId("pred-time-preset").value = "18:00";
@@ -558,6 +622,7 @@ async function initApp() {
     byId("pred-weather").value = "Fog";
   });
 
+  // connect the scanner submit and the route preset dropdown
   byId("predict-form").addEventListener("submit", handlePredict);
   byId("route-preset").addEventListener("change", (e) => {
     if (!e.target.value) return;
@@ -565,13 +630,16 @@ async function initApp() {
     byId("route-start").value = p[0];
     byId("route-end").value = p[1];
   });
+  // "Fill Sample Corridor" button puts Miami to West Palm Beach in the form
   byId("fill-sample-route-btn").addEventListener("click", () => {
     byId("route-preset").value = "Miami, FL|West Palm Beach, FL";
     byId("route-start").value = "Miami, FL";
     byId("route-end").value = "West Palm Beach, FL";
   });
+  // connect route comparison and hotspot loading
   byId("route-form").addEventListener("submit", handleRouteCompare);
   byId("load-hotspots-btn").addEventListener("click", handleLoadHotspots);
+  // submitting the concern form saves it to the database and refreshes the table
   byId("investigation-form").addEventListener("submit", (e) => {
     e.preventDefault();
     runTask(async () => {
@@ -582,8 +650,10 @@ async function initApp() {
       refreshOpsStrip();
     });
   });
+  // refresh button reloads the officer audit log
   byId("refresh-history-btn").addEventListener("click", loadPredictionHistory);
 
+  // load the model charts, then check if the saved token is still valid
   await loadModelIntelligence();
   if (authToken) {
     await apiFetch("/api/auth/me", "GET").then((r) => { currentUser = r.user; }).catch(() => {
@@ -591,8 +661,9 @@ async function initApp() {
       localStorage.removeItem("accirisk_token");
     });
   }
+  // show the right screen for guest / road user / officer
   updateRoleUI();
 }
 
-// This starts the application after the HTML document has finished loading.
+// start the app after the page has finished loading
 document.addEventListener("DOMContentLoaded", initApp);
