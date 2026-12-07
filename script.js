@@ -1,4 +1,5 @@
 // AcciRisk — Simple Vanilla JavaScript (script.js)
+// This block initializes authentication state and map layer variables for the app.
 
 let authToken = localStorage.getItem("accirisk_token") || "";
 let currentUser = null;
@@ -6,16 +7,19 @@ let routeMap = null;
 let routeLayer = null;
 let hotspotLayer = null;
 
+// This list contains US state abbreviations used by the application.
 const US_STATES = [
   "CA", "TX", "FL", "NY", "PA", "OH", "IL", "NC", "GA", "WA", "AZ", "CO", "MI", "NJ", "VA", "TN", "MA",
   "OR", "SC", "MN", "AL", "AR", "CT", "DC", "DE", "IA", "ID", "IN", "KS", "KY", "LA", "MD", "ME", "MO",
   "MS", "MT", "ND", "NE", "NH", "NM", "NV", "OK", "RI", "SD", "UT", "VT", "WI", "WV", "WY",
 ];
 
+// This helper selects an HTML element using its ID.
 function byId(id) {
   return document.getElementById(id);
 }
 
+// This helper creates an HTML element, sets its text, and adds CSS classes.
 function makeEl(tag, text, classes) {
   const el = document.createElement(tag);
   if (text !== undefined && text !== null) el.textContent = text;
@@ -23,6 +27,7 @@ function makeEl(tag, text, classes) {
   return el;
 }
 
+// This helper creates a button and attaches its click handler.
 function makeBtn(label, cls, onClick) {
   const btn = makeEl("button", label, ["btn", cls, "btn-sm"]);
   btn.type = "button";
@@ -30,6 +35,7 @@ function makeBtn(label, cls, onClick) {
   return btn;
 }
 
+// This function displays a status or error message in the page banner.
 function showBanner(msg, type) {
   const b = byId("status-banner");
   b.textContent = msg;
@@ -37,6 +43,7 @@ function showBanner(msg, type) {
   b.classList.add("status-" + (type || "info"));
 }
 
+// This function runs an asynchronous task and displays errors if it fails.
 async function runTask(fn) {
   try {
     await fn();
@@ -45,6 +52,7 @@ async function runTask(fn) {
   }
 }
 
+// This function sends API requests and includes the saved authentication token.
 async function apiFetch(url, method, bodyObj) {
   const headers = { "Content-Type": "application/json" };
   if (authToken) headers.Authorization = "Bearer " + authToken;
@@ -57,6 +65,7 @@ async function apiFetch(url, method, bodyObj) {
   return data;
 }
 
+// This function renders dashboard statistic tiles inside the selected container.
 function renderTiles(boxId, pairs) {
   const box = byId(boxId);
   box.textContent = "";
@@ -69,6 +78,7 @@ function renderTiles(boxId, pairs) {
 }
 
 // --- 1. Auth & Role UI ---
+// This function loads system status and updates the operations KPI strip.
 function refreshOpsStrip() {
   if (!currentUser) return;
   runTask(async () => {
@@ -85,6 +95,7 @@ function refreshOpsStrip() {
   });
 }
 
+// This function adjusts visible sections and controls based on the signed-in user role.
 function updateRoleUI() {
   const badge = byId("role-badge");
   const sections = ["ops-kpi-strip", "scanner-section", "route-section", "investigation-section"];
@@ -127,6 +138,7 @@ function updateRoleUI() {
   handleLoadHotspots();
 }
 
+// This function submits login or registration details and stores the returned token.
 function submitAuth(url, bodyObj, msg) {
   byId("status-banner").classList.add("hidden");
   runTask(async () => {
@@ -140,6 +152,7 @@ function submitAuth(url, bodyObj, msg) {
 }
 
 // --- 2. Severity Scanner ---
+// This function submits accident inputs and displays the severity prediction result.
 function handlePredict(event) {
   event.preventDefault();
   byId("status-banner").classList.add("hidden");
@@ -174,6 +187,7 @@ function handlePredict(event) {
 }
 
 // --- 3. Route Comparison & Toll Hotspots ---
+// This function initializes the Leaflet map and its route and hotspot layers.
 function initRouteMap() {
   if (typeof L === "undefined") return;
   if (!routeMap) {
@@ -185,10 +199,12 @@ function initRouteMap() {
   routeMap.invalidateSize();
 }
 
+// This function draws a route line on the map with its color and popup label.
 function drawRouteLine(geom, clr, lbl) {
   return L.polyline(geom.coordinates.map((p) => [p[1], p[0]]), { color: clr, weight: 5, opacity: 0.85 }).bindPopup(lbl).addTo(routeLayer);
 }
 
+// This function requests route comparison and displays route distance and accident exposure.
 function handleRouteCompare(event) {
   event.preventDefault();
   const box = byId("route-summary-box");
@@ -226,12 +242,14 @@ function handleRouteCompare(event) {
   });
 }
 
+// This function selects a CSS class based on the recommended safety action.
 function getPriorityClass(action) {
   if (action.indexOf("CCTV") !== -1) return "prio-cctv";
   if (action.indexOf("Patrol") !== -1) return "prio-patrol";
   return "prio-routine";
 }
 
+// This function fetches accident hotspots and renders them for the user role.
 function handleLoadHotspots() {
   const btn = byId("load-hotspots-btn");
   btn.disabled = true;
@@ -296,6 +314,7 @@ function handleLoadHotspots() {
 }
 
 // --- 4. Investigations & 5. Audit History CRUD ---
+// This function loads investigation records and displays their actions and statuses.
 function loadInvestigations() {
   if (!currentUser) return;
   runTask(async () => {
@@ -340,6 +359,7 @@ function loadInvestigations() {
   });
 }
 
+// This function loads the prediction audit history and its available management actions.
 function loadPredictionHistory() {
   if (!currentUser || currentUser.role !== "safety_analyst") return;
   runTask(async () => {
@@ -379,6 +399,7 @@ function loadPredictionHistory() {
 }
 
 // --- 6. Model Intelligence Graphs & Confusion Matrix ---
+// This function loads model metrics and builds the model intelligence visualizations.
 function loadModelIntelligence() {
   return runTask(async () => {
     const info = await apiFetch("/api/model-info", "GET");
@@ -486,6 +507,7 @@ function loadModelIntelligence() {
 }
 
 // --- App Startup ---
+// This function wires up page events, restores authentication, and initializes app sections.
 async function initApp() {
   [byId("pred-state"), byId("hotspot-state")].forEach((sel) => {
     US_STATES.forEach((code) => {
@@ -505,7 +527,7 @@ async function initApp() {
     submitAuth("/api/auth/register", { name: byId("reg-name").value.trim(), email: byId("reg-email").value.trim(), password: byId("reg-password").value }, "Account created");
   });
   byId("logout-btn").addEventListener("click", () => {
-    if (authToken) fetch("/api/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + authToken } }).catch(() => {});
+    if (authToken) fetch("/api/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + authToken } }).catch(() => { });
     authToken = "";
     currentUser = null;
     localStorage.removeItem("accirisk_token");
@@ -572,4 +594,5 @@ async function initApp() {
   updateRoleUI();
 }
 
+// This starts the application after the HTML document has finished loading.
 document.addEventListener("DOMContentLoaded", initApp);
