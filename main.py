@@ -23,7 +23,7 @@ import pandas as pd
 import requests
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 # This defines the directory where the backend file is located.
 BASE_DIR = Path(__file__).resolve().parent
@@ -223,6 +223,15 @@ def require_analyst(auth: Optional[str]) -> Dict[str, Any]:
 
 # This class defines the data fields required for user registration.
 class RegisterReq(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "name": "Demo Road User",
+                "email": "demo.user@accirisk.local",
+                "password": "DemoUser@123",
+            }
+        }
+    )
     name: str
     email: str
     password: str
@@ -230,12 +239,34 @@ class RegisterReq(BaseModel):
 
 # This class defines the data fields required for user login.
 class LoginReq(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "email": "demo.user@accirisk.local",
+                "password": "DemoUser@123",
+            }
+        }
+    )
     email: str
     password: str
 
 
 # This class defines the simplified input fields used for severity prediction.
 class SimplePredictReq(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "date_time": "2026-12-03T18:00",
+                "state": "CA",
+                "latitude": 34.0537,
+                "longitude": -118.2428,
+                "temperature": 62.0,
+                "humidity": 78.0,
+                "visibility": 2.5,
+                "weather_condition": "Fog",
+            }
+        }
+    )
     date_time: str
     state: str
     latitude: float
@@ -248,17 +279,88 @@ class SimplePredictReq(BaseModel):
 
 # This class defines a request containing the complete model feature dictionary.
 class FullPredictReq(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "data": {
+                    "Start_Lat": 46.71287536621094,
+                    "Start_Lng": -113.2706527709961,
+                    "Temperature(F)": 19.0,
+                    "Humidity(%)": 85.0,
+                    "Pressure(in)": 26.809999465942383,
+                    "Visibility(mi)": 5.0,
+                    "Wind_Speed(mph)": 3.0,
+                    "Precipitation(in)": 0.0,
+                    "Hour": 19,
+                    "Month": 12,
+                    "DayOfWeek": 0,
+                    "Rush_Hour": 1,
+                    "Weekend": 0,
+                    "Hour_Sin": -0.9659258127212524,
+                    "Hour_Cos": 0.258819043636322,
+                    "Month_Sin": -2.4492937051703357e-16,
+                    "Month_Cos": 1.0,
+                    "Night": 1,
+                    "Low_Visibility": 0.0,
+                    "Heavy_Rain": 0.0,
+                    "Dark_Low_Visibility": 0.0,
+                    "Temperature(F)_invalid": 0,
+                    "Pressure(in)_invalid": 0,
+                    "Visibility(mi)_invalid": 0,
+                    "Wind_Speed(mph)_invalid": 0,
+                    "Precipitation(in)_invalid": 0,
+                    "Amenity": False,
+                    "Bump": False,
+                    "Crossing": False,
+                    "Give_Way": False,
+                    "Junction": False,
+                    "No_Exit": False,
+                    "Railway": False,
+                    "Roundabout": False,
+                    "Station": False,
+                    "Stop": False,
+                    "Traffic_Calming": False,
+                    "Traffic_Signal": False,
+                    "Turning_Loop": False,
+                    "State": "MT",
+                    "Wind_Direction": "SSE",
+                    "Weather_Group": "Snow_Ice",
+                    "Sunrise_Sunset": "Night",
+                    "Civil_Twilight": "Night",
+                    "Nautical_Twilight": "Night",
+                    "Astronomical_Twilight": "Night",
+                }
+            }
+        }
+    )
     data: Dict[str, Any]
 
 
 # This class defines the start and end locations for route comparison.
 class RouteReq(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "start_location": "Miami, FL",
+                "end_location": "West Palm Beach, FL",
+            }
+        }
+    )
     start_location: str
     end_location: str
 
 
 # This class defines the fields required to submit a road-safety concern.
 class InvCreateReq(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "title": "Low visibility fog hazard on highway corridor",
+                "description": "Recurring evening fog and slow traffic buildup near exit ramp.",
+                "location": "Los Angeles, CA",
+            }
+        }
+    )
     title: str
     description: str
     location: Optional[str] = None
@@ -266,12 +368,27 @@ class InvCreateReq(BaseModel):
 
 # This class defines the fields an analyst uses to update an investigation.
 class InvUpdateReq(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "status": "Resolved",
+                "analyst_response": "Dispatched highway patrol and activated fog warning signs.",
+            }
+        }
+    )
     status: str
     analyst_response: str = ""
 
 
 # This class defines the analyst note field for a prediction record.
 class NoteReq(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "analyst_notes": "Assigned highway patrol unit and CCTV monitoring for peak hours.",
+            }
+        }
+    )
     analyst_notes: str = ""
 
 
