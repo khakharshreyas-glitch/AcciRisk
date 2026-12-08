@@ -12,6 +12,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+import asyncio
+import logging
+
 
 import joblib
 import mysql.connector
@@ -843,3 +846,38 @@ def model_info():
     if not p.exists():
         raise HTTPException(status_code=404, detail="model_metrics.json not found.")
     return json.loads(p.read_text(encoding="utf-8"))
+
+
+
+
+
+
+import asyncio
+import logging
+
+# SENTINAL - Automated Model Monitoring
+
+async def sentinal(model, reference_data):
+    baseline = None
+
+    while True:
+        try:
+            predictions = model.predict(reference_data).tolist()
+
+            if not all(p in [1, 2, 3, 4] for p in predictions):
+                logging.warning("[SENTINAL] Invalid prediction detected")
+
+            elif baseline is None:
+                baseline = predictions
+                logging.info("[SENTINAL] Reference baseline established")
+
+            elif predictions != baseline:
+                logging.warning("[SENTINAL] Prediction inconsistency detected")
+
+            else:
+                logging.info("[SENTINAL] Model health check passed")
+
+        except Exception as e:
+            logging.error(f"[SENTINAL] Model check failed: {e}")
+
+        await asyncio.sleep(300)
